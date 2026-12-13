@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  STUDENT
+}
+
+enum ChapterStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum TaskCategory {
+  LIVE_CLASS
+  BACKLOG_CLASS
+  DPP_PRACTICE
+  REVISION
+  TEST
+  GENERAL
+}
+
+enum TaskStatus {
+  PENDING
+  PARTIAL
+  COMPLETED
+}
+
+enum BacklogStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+model Account {
+  id        String   @id @default(cuid())
+  role      Role     @unique
+  name      String
+  pinHash   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Subject {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  code      String    @unique
+  sortOrder Int       @default(0)
+  chapters  Chapter[]
+  createdAt DateTime  @default(now())
+}
+
+model Chapter {
+  id                   String        @id @default(cuid())
+  subjectId            String
+  subject              Subject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title                String
+  sortOrder            Int           @default(0)
+  status               ChapterStatus @default(NOT_STARTED)
+  totalLectures        Int?
+  completedLectures    Int           @default(0)
+  recordedLectureCount Int?
+  startedAt            DateTime?
+  closedAt             DateTime?
+  tasks                StudyTask[]
+  backlogItems         BacklogItem[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@unique([subjectId, title])
+  @@index([subjectId, status])
+}
+
+model DailyPlan {
+  id        String      @id @default(cuid())
+  date      DateTime    @unique @db.Date
+  dailyNote String?
+  tasks     StudyTask[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([date])
+}
+
+model StudyTask {
+  id            String       @id @default(cuid())
+  dailyPlanId   String
+  dailyPlan     DailyPlan    @relation(fields: [dailyPlanId], references: [id], onDelete: Cascade)
+  title         String
+  category      TaskCategory
+  chapterId     String?
+  chapter       Chapter?     @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  backlogItemId String?
+  backlogItem   BacklogItem? @relation(fields: [backlogItemId], references: [id], onDelete: SetNull)
+  lectureCount  Int          @default(1)
+  plannedHours  Float        @default(1.0)
+  actualHours   Float        @default(0.0)
+  status        TaskStatus   @default(PENDING)
+  slipReason    String?
+  syncedToTrack Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([dailyPlanId])
+  @@index([chapterId])
+  @@index([backlogItemId])
+}
+
+model BacklogItem {
+  id              String        @id @default(cuid())
+  chapterId       String
+  chapter         Chapter       @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  title           String
+  pendingLectures Int           @default(1)
+  initialHours    Float
+  remainingHours  Float
+  status          BacklogStatus @default(PENDING)
+  tasks           StudyTask[]
+  logs            BacklogLog[]
+  createdAt       DateTime      @default(now())
+  completedAt     DateTime?
+  updatedAt       DateTime      @updatedAt
+
+  @@index([chapterId, status])
+}
+
+model BacklogLog {
+  id               String       @id @default(cuid())
+  backlogItemId    String?
+  backlogItem      BacklogItem? @relation(fields: [backlogItemId], references: [id], onDelete: SetNull)
+  deltaHours       Float
+  totalAfterChange Float
+  reason           String?
+  loggedAt         DateTime     @default(now())
+
+  @@index([loggedAt])
+}
+
+model TestRecord {
+  id            String   @id @default(cuid())
+  name          String
+  testDate      DateTime @db.Date
+  attended      Boolean  @default(true)
+  marksObtained Float?
+  totalMarks    Float    @default(300)
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([testDate])
+}

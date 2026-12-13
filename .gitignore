@@ -1,0 +1,28 @@
+# Environment files (keep secrets out of git)
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Dependencies & build artifacts
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Raw prototype template (migrated to frontend/)
+template/
+
+# Local test files
+**/src/test/
