@@ -98,67 +98,55 @@ async function main(): Promise<void> {
   const adminPin = env.SEED_ADMIN_PIN;
   const studentPin = env.SEED_STUDENT_PIN;
 
-  const adminPinHash = await bcrypt.hash(adminPin, 10);
-  await prisma.account.upsert({
-    where: { role: "ADMIN" },
-    update: { name: env.SEED_ADMIN_NAME, pinHash: adminPinHash },
-    create: {
-      role: "ADMIN",
-      name: env.SEED_ADMIN_NAME,
-      pinHash: adminPinHash,
-    },
-  });
+  console.log("Clearing existing database data...");
+  await prisma.$transaction([
+    prisma.backlogLog.deleteMany(),
+    prisma.studyTask.deleteMany(),
+    prisma.dailyPlan.deleteMany(),
+    prisma.backlogItem.deleteMany(),
+    prisma.testRecord.deleteMany(),
+    prisma.chapter.deleteMany(),
+    prisma.subject.deleteMany(),
+    prisma.account.deleteMany(),
+  ]);
 
-  const existingStudent = await prisma.account.findUnique({ where: { role: "STUDENT" } });
-  if (!existingStudent) {
-    const studentPinHash = await bcrypt.hash(studentPin, 10);
-    await prisma.account.create({
-      data: {
+  const [adminPinHash, studentPinHash] = await Promise.all([
+    bcrypt.hash(adminPin, 10),
+    bcrypt.hash(studentPin, 10),
+  ]);
+
+  await prisma.account.createMany({
+    data: [
+      {
+        role: "ADMIN",
+        name: env.SEED_ADMIN_NAME,
+        pinHash: adminPinHash,
+      },
+      {
         role: "STUDENT",
         name: env.SEED_STUDENT_NAME,
         pinHash: studentPinHash,
       },
-    });
-  } else {
-    await prisma.account.update({
-      where: { role: "STUDENT" },
-      data: { name: env.SEED_STUDENT_NAME },
-    });
-  }
+    ],
+  });
 
   for (const subjectData of CURRICULUM_SEED) {
-    const subject = await prisma.subject.upsert({
-      where: { code: subjectData.code },
-      update: { name: subjectData.name, sortOrder: subjectData.sortOrder },
-      create: {
+    const subject = await prisma.subject.create({
+      data: {
         name: subjectData.name,
         code: subjectData.code,
         sortOrder: subjectData.sortOrder,
       },
     });
 
-    const validTitles = subjectData.chapters.map((c) => c.title);
-    await prisma.chapter.deleteMany({
-      where: {
+    await prisma.chapter.createMany({
+      data: subjectData.chapters.map(({ title, totalLectures }, i) => ({
         subjectId: subject.id,
-        title: { notIn: validTitles },
-      },
+        title,
+        sortOrder: i + 1,
+        totalLectures,
+      })),
     });
-
-    await Promise.all(
-      subjectData.chapters.map(({ title, totalLectures }, i) =>
-        prisma.chapter.upsert({
-          where: { subjectId_title: { subjectId: subject.id, title } },
-          update: { sortOrder: i + 1, totalLectures },
-          create: {
-            subjectId: subject.id,
-            title,
-            sortOrder: i + 1,
-            totalLectures,
-          },
-        }),
-      ),
-    );
     console.log(`Seeded ${subjectData.name}: ${subjectData.chapters.length} chapters`);
   }
 

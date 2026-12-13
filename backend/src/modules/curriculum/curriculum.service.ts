@@ -113,8 +113,9 @@ export const curriculumService = {
       throw new AppError(404, "NOT_FOUND", "Chapter not found");
     }
 
-    const nextTotal = input.totalLectures ?? existing.totalLectures;
     const nextCompleted = Math.max(0, input.completedLectures ?? existing.completedLectures);
+    const baseTotal = input.totalLectures ?? existing.totalLectures;
+    const nextTotal = baseTotal !== null ? Math.max(baseTotal, nextCompleted) : nextCompleted;
 
     const updated = await prisma.chapter.update({
       where: { id: chapterId },
