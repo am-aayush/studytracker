@@ -36,4 +36,10 @@ export const curriculumService = {
       body: JSON.stringify({ recordedLectureCount }),
     });
   },
+
+  async reopenChapter(chapterId: string): Promise<Chapter> {
+    return apiRequest<Chapter>(`/curriculum/chapters/${chapterId}/reopen`, {
+      method: "PATCH",
+    });
+  },
 };

@@ -114,10 +114,7 @@ export const curriculumService = {
     }
 
     const nextTotal = input.totalLectures ?? existing.totalLectures;
-    let nextCompleted = input.completedLectures ?? existing.completedLectures;
-    if (nextTotal !== null) {
-      nextCompleted = Math.min(nextTotal, Math.max(0, nextCompleted));
-    }
+    const nextCompleted = Math.max(0, input.completedLectures ?? existing.completedLectures);
 
     const updated = await prisma.chapter.update({
       where: { id: chapterId },
@@ -140,14 +137,45 @@ export const curriculumService = {
       throw new AppError(404, "NOT_FOUND", "Chapter not found");
     }
 
+    const minLectures = existing.totalLectures ?? 1;
+    if (existing.completedLectures < minLectures) {
+      throw new AppError(
+        400,
+        "MIN_LECTURES_NOT_MET",
+        `Complete at least ${minLectures} lectures before closing this chapter.`,
+      );
+    }
+
+    const finalCount = Math.max(existing.completedLectures, input.recordedLectureCount);
     const updated = await prisma.chapter.update({
       where: { id: chapterId },
       data: {
         status: "COMPLETED",
-        totalLectures: input.recordedLectureCount,
-        completedLectures: input.recordedLectureCount,
-        recordedLectureCount: input.recordedLectureCount,
+        totalLectures: finalCount,
+        completedLectures: finalCount,
+        recordedLectureCount: finalCount,
         closedAt: new Date(),
+      },
+      include: { subject: true },
+    });
+
+    return mapChapter(updated, updated.subject.name, updated.subject.code);
+  },
+
+  async reopenChapter(chapterId: string) {
+    const existing = await prisma.chapter.findUnique({
+      where: { id: chapterId },
+      include: { subject: true },
+    });
+    if (!existing) {
+      throw new AppError(404, "NOT_FOUND", "Chapter not found");
+    }
+
+    const updated = await prisma.chapter.update({
+      where: { id: chapterId },
+      data: {
+        status: "IN_PROGRESS",
+        closedAt: null,
       },
       include: { subject: true },
     });

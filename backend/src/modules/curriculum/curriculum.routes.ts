@@ -35,3 +35,4 @@ curriculumRouter.patch(
   validateBody(closeChapterSchema),
   curriculumController.closeChapter,
 );
+curriculumRouter.patch("/chapters/:id/reopen", curriculumController.reopenChapter);

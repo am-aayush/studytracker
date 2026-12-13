@@ -12,6 +12,7 @@ export function ChaptersPage() {
   const [selectedSubject, setSelectedSubject] = useState<SubjectName>("Physics");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [busyChapterId, setBusyChapterId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Chapter | null>(null);
   const [mode, setMode] = useState<"start" | "close" | null>(null);
 
@@ -32,17 +33,48 @@ export function ChaptersPage() {
     void loadData();
   }, [loadData]);
 
+  const replaceChapter = (updated: Chapter) => {
+    setSubjects((prev) =>
+      prev.map((sub) =>
+        sub.id === updated.subjectId
+          ? {
+              ...sub,
+              chapters: sub.chapters.map((c) => (c.id === updated.id ? updated : c)),
+            }
+          : sub,
+      ),
+    );
+  };
+
   const activeSubject = subjects.find((s) => s.name === selectedSubject);
   const chapters = activeSubject?.chapters ?? [];
 
   const handleIncrement = async (chapter: Chapter) => {
+    if (busyChapterId) return;
+    setBusyChapterId(chapter.id);
     try {
-      await curriculumService.updateChapterProgress(chapter.id, {
+      const updated = await curriculumService.updateChapterProgress(chapter.id, {
         completedLectures: chapter.completedLectures + 1,
       });
-      await loadData();
+      replaceChapter(updated);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update progress");
+    } finally {
+      setBusyChapterId(null);
+    }
+  };
+
+  const handleReopen = async (chapter: Chapter) => {
+    if (busyChapterId) return;
+    setBusyChapterId(chapter.id);
+    try {
+      const updated = await curriculumService.reopenChapter(chapter.id);
+      replaceChapter(updated);
+      toast.success(`Reopened ${chapter.title}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to reopen chapter");
+    } finally {
+      setBusyChapterId(null);
     }
   };
 
@@ -50,15 +82,16 @@ export function ChaptersPage() {
     if (!editing || !mode) return;
     try {
       if (mode === "start") {
-        await curriculumService.startChapter(editing.id, count);
+        const updated = await curriculumService.startChapter(editing.id, count);
+        replaceChapter(updated);
         toast.success(`Started ${editing.title}`);
       } else {
-        await curriculumService.closeChapter(editing.id, count);
+        const updated = await curriculumService.closeChapter(editing.id, count);
+        replaceChapter(updated);
         toast.success(`Closed ${editing.title}`);
       }
       setEditing(null);
       setMode(null);
-      await loadData();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save chapter");
     }
@@ -91,6 +124,7 @@ export function ChaptersPage() {
             <ChapterCard
               key={chapter.id}
               chapter={chapter}
+              isUpdating={busyChapterId === chapter.id}
               onStart={(c) => {
                 setEditing(c);
                 setMode("start");
@@ -100,6 +134,7 @@ export function ChaptersPage() {
                 setEditing(c);
                 setMode("close");
               }}
+              onReopen={(c) => void handleReopen(c)}
             />
           ))}
         </div>

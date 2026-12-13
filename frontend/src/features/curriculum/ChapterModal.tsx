@@ -12,11 +12,22 @@ interface ChapterModalProps {
 }
 
 export function ChapterModal({ chapter, mode, onClose, onSave }: ChapterModalProps) {
+  const minCount = mode === "close" ? Math.max(1, chapter.totalLectures ?? 1) : 1;
   const initialCount =
     mode === "close"
-      ? chapter.completedLectures || chapter.totalLectures || 1
+      ? Math.max(chapter.completedLectures, minCount)
       : chapter.totalLectures || 12;
   const [count, setCount] = useState(initialCount);
+  const [saving, setSaving] = useState(false);
+
+  const handleConfirm = async () => {
+    setSaving(true);
+    try {
+      await onSave(count);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <Modal
@@ -33,16 +44,16 @@ export function ChapterModal({ chapter, mode, onClose, onSave }: ChapterModalPro
           <input
             className={inputClass}
             type="number"
-            min={1}
+            min={minCount}
             value={count}
             onChange={(e) => setCount(Number(e.target.value))}
           />
         </Field>
         <div className="flex justify-end gap-3">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={() => void onSave(count)}>
+          <Button disabled={saving || count < minCount} onClick={() => void handleConfirm()}>
             {mode === "start" ? "Start chapter" : "Confirm & close"}
           </Button>
         </div>

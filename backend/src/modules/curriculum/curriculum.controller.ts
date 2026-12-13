@@ -62,4 +62,13 @@ export const curriculumController = {
       next(err);
     }
   },
+
+  async reopenChapter(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = await curriculumService.reopenChapter(String(req.params.id));
+      sendSuccess(res, data);
+    } catch (err) {
+      next(err);
+    }
+  },
 };

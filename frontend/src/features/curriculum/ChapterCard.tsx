@@ -1,4 +1,4 @@
-import { BookOpen, Check } from "lucide-react";
+import { BookOpen, Check, Loader2, RotateCcw } from "lucide-react";
 import type { Chapter, ChapterStatus } from "@/types";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -12,13 +12,24 @@ const STATUS_LABEL: Record<ChapterStatus, string> = {
 
 interface ChapterCardProps {
   chapter: Chapter;
+  isUpdating?: boolean;
   onStart: (chapter: Chapter) => void;
   onIncrement: (chapter: Chapter) => void;
   onClose: (chapter: Chapter) => void;
+  onReopen: (chapter: Chapter) => void;
 }
 
-export function ChapterCard({ chapter, onStart, onIncrement, onClose }: ChapterCardProps) {
+export function ChapterCard({
+  chapter,
+  isUpdating = false,
+  onStart,
+  onIncrement,
+  onClose,
+  onReopen,
+}: ChapterCardProps) {
   const total = chapter.totalLectures ?? 0;
+  const minLectures = chapter.totalLectures ?? 1;
+  const canClose = chapter.completedLectures >= minLectures;
   const pct = total > 0 ? Math.min(100, (chapter.completedLectures / total) * 100) : 0;
 
   return (
@@ -51,22 +62,64 @@ export function ChapterCard({ chapter, onStart, onIncrement, onClose }: ChapterC
       </div>
       <div className="mt-5">
         {chapter.status === "NOT_STARTED" && (
-          <Button variant="secondary" className="w-full" onClick={() => onStart(chapter)}>
+          <Button
+            variant="secondary"
+            className="w-full"
+            disabled={isUpdating}
+            onClick={() => onStart(chapter)}
+          >
             Start Chapter
           </Button>
         )}
         {chapter.status === "IN_PROGRESS" && (
-          <div className="grid grid-cols-2 gap-2">
-            <Button onClick={() => onIncrement(chapter)}>+1 Lecture</Button>
-            <Button variant="secondary" onClick={() => onClose(chapter)}>
-              Close Chapter
-            </Button>
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <Button disabled={isUpdating} onClick={() => onIncrement(chapter)}>
+                {isUpdating ? (
+                  <>
+                    <Loader2 size={15} className="animate-spin" />
+                    Updating...
+                  </>
+                ) : (
+                  "+1 Lecture"
+                )}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={isUpdating || !canClose}
+                onClick={() => onClose(chapter)}
+              >
+                Close Chapter
+              </Button>
+            </div>
+            {!canClose && (
+              <p className="text-xs text-slate-400">
+                Complete at least {minLectures} lectures to close.
+              </p>
+            )}
           </div>
         )}
         {chapter.status === "COMPLETED" && (
-          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-600">
-            <Check size={17} />
-            Closed at {chapter.recordedLectureCount ?? chapter.completedLectures} lectures
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-600">
+              <Check size={17} />
+              Closed at {chapter.recordedLectureCount ?? chapter.completedLectures} lectures
+            </div>
+            <Button
+              variant="secondary"
+              disabled={isUpdating}
+              onClick={() => onReopen(chapter)}
+              className="h-8 px-3 text-xs"
+            >
+              {isUpdating ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <>
+                  <RotateCcw size={13} />
+                  Reopen
+                </>
+              )}
+            </Button>
           </div>
         )}
       </div>

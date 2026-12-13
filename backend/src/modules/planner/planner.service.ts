@@ -197,17 +197,13 @@ export const plannerService = {
         const chapter = await tx.chapter.findUnique({ where: { id: existing.chapterId } });
         if (chapter) {
           const incremented = chapter.completedLectures + existing.lectureCount;
-          const capped =
-            chapter.totalLectures !== null
-              ? Math.min(chapter.totalLectures, incremented)
-              : incremented;
 
           await tx.chapter.update({
             where: { id: chapter.id },
             data: {
               status: chapter.status === "NOT_STARTED" ? "IN_PROGRESS" : chapter.status,
               startedAt: chapter.startedAt ?? new Date(),
-              completedLectures: capped,
+              completedLectures: incremented,
             },
           });
           nextSynced = true;
